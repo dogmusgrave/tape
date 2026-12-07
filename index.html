@@ -130,12 +130,12 @@ function dayType(d){var e=S.days[d]||{};if(HOL[d]||e.ph)return"ph";var w=parse(d
 function calcDay(ds){
  var e=S.days[ds]||{},base=S.weekly/38;
  if(e.lv&&S.mode!=="cas"){var t0=dayType(ds),ld=t0==="sat"?.5:t0==="sun"?.75:.175;
-  return{pay:e.lv==="al"?base*8*ld:0,hours:0,ot:0,meal:0,lv:e.lv,ld:ld}}
+  return{pay:e.lv==="al"?base*8*ld:0,hours:0,ot:0,meal:0,lv:e.lv,ld:ld,tot:base*8+(e.lv==="al"?base*8*ld:0),ex:e.lv==="al"?base*8*ld:0}}
  var s=mins(e.s),en=mins(e.e);
  if(s==null||en==null)return null;
  if(en<=s)en+=1440;
  var total=(en-s)/60,out=e.rc?Math.min(+e.rh||0,total):0;
- var ordLeft=Math.max(0,Math.min(+S.ord||8,total-out));
+ var ordLeft=Math.max(0,Math.min(+S.ord||8,total-out)),ord0=ordLeft;
  var load=s<240?.15:s<360?.10:s<600?0:s<780?.10:s<960?.125:.15;
  var segs=en<=1440?[[ds,s,en]]:[[ds,s,1440],[iso(add(parse(ds),1)),0,en-1440]];
  if(S.mode==="cas"){
@@ -144,7 +144,7 @@ function calcDay(ds){
   if(total<2)cp+=base*(2-total)*fm;
   if(e.mc)cp+=base*1.1;
   if(e.ca)cp+=AL.ca;if(e.inf)cp+=AL.inf;if(e.nau)cp+=AL.nau;
-  return{pay:cp,hours:total,ot:0,meal:0,ln:Math.max(total,2)*AL.lhr}
+  return{pay:cp,hours:total,ot:0,meal:0,ln:Math.max(total,2)*AL.lhr,tot:cp,ex:cp-base*1.1*Math.max(total,2)}
  }
  var pay=0,otH=0,otDone=0;
  segs.forEach(function(g){
@@ -158,7 +158,7 @@ function calcDay(ds){
  if(e.mc)pay+=base;
  if(e.ca)pay+=AL.ca;
  if(e.inf)pay+=AL.inf;if(e.nau)pay+=AL.nau;
- return{pay:pay,hours:total,ot:otH,meal:e.om?AL.meal:0}
+ var mm=e.om?AL.meal:0;return{pay:pay,hours:total,ot:otH,meal:mm,tot:base*ord0+pay+mm,ex:pay+mm}
 }
 function taxOn(a){
  var t=a<=18200?0:a<=45000?(a-18200)*.15:a<=135000?4020+(a-45000)*.3:a<=190000?31020+(a-135000)*.37:51370+(a-190000)*.45;
@@ -192,7 +192,7 @@ function update(){
   if(o2&&!e.omo&&!e.om){e.om=true;e.oa=true;r=calcDay(k)}
   else if(!o2&&e.oa){e.om=false;e.oa=false;r=calcDay(k)}
   var ob=document.querySelector('input[data-d="'+k+'"][data-k="om"]');if(ob)ob.checked=!!e.om;
-  $("p"+k).textContent=r?money.format(r.pay+r.meal):"";
+  $("p"+k).textContent=r?money.format(r.tot)+(r.ex>0.005?" (+"+money.format(r.ex)+")":""):"";
   $("m"+k).textContent=r?(r.lv?"8.00 hrs "+LN[r.lv]+(r.lv==="al"?" (+"+(r.ld*100)+"% loading)":""):r.hours.toFixed(2)+" hrs"+(r.ot>0?", "+r.ot.toFixed(2)+" overtime":"")+(dayType(k)!=="wk"?" ("+({ph:"public holiday",sat:"Saturday",sun:"Sunday"})[dayType(k)]+")":"")):"";
   $("c"+k).classList.toggle("has",!!r);
   $("r"+k).classList.toggle("hide",!e.rc);
