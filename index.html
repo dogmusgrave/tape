@@ -91,7 +91,7 @@ body:not(.cas) .cas-only{display:none}
  <div class="sub">Adjustments come out of take-home after tax.</div>
 </div>
 <div class="card"><div class="grid" id="grid"></div></div>
-<div class="card"><h2 class="sec">Settings</h2><div class="g2"><label class="fld perm-only"><span>Weekly rate</span><span class="money"><input type="number" id="weekly" step="0.01"></span></label><label class="fld perm-only"><span>Ordinary hrs/shift</span><input type="number" id="ord" step="0.1"></label></div><div class="sub cas-only" id="chr"></div></div>
+<div class="card"><h2 class="sec">Settings</h2><div class="g2"><label class="fld perm-only"><span>Weekly rate</span><span class="money"><input type="number" id="weekly" step="0.01"></span></label><label class="fld perm-only"><span>Ordinary hrs/shift</span><input type="number" id="ord" step="0.1"></label><label class="fld perm-only"><span>Min break between shifts (hrs)</span><input type="number" id="brk" step="0.5"></label></div><div class="sub cas-only" id="chr"></div></div>
 <p class="note">Estimates only. Figures are based on the award which is subject to change. All calculations and formulas were formatted using AI which can make misteaks. This app is only a rough guide – please check your timesheet and payslip.</p>
 <div id="pk" class="pk hide"><div class="sheet"><div class="pt" id="pkt"></div><div class="wheels"><div class="wh" id="wh"></div><div class="wh" id="wm"></div><div class="band"></div></div><div class="row" style="margin-top:10px;justify-content:space-between"><button id="pkc">Cancel</button><button id="pkx">Clear</button><button id="pko">Set</button></div></div></div>
 </main>
@@ -100,7 +100,7 @@ var HOL={"2026-01-01":"New Year’s Day","2026-01-26":"Australia Day","2026-04-0
 "2027-01-01":"New Year’s Day","2027-01-26":"Australia Day","2027-03-26":"Good Friday","2027-03-27":"Easter Saturday","2027-03-28":"Easter Sunday","2027-03-29":"Easter Monday","2027-04-25":"Anzac Day","2027-04-26":"Anzac Day (additional)","2027-06-14":"King’s Birthday","2027-10-04":"Labour Day","2027-12-25":"Christmas Day","2027-12-26":"Boxing Day","2027-12-27":"Christmas Day (additional)","2027-12-28":"Boxing Day (additional)"};
 var AL={ca:28.23,inf:7.32,nau:5.54,laundry:13.22,lhr:0.17395,meal:40};
 var LN={al:"annual leave",sick:"sick day",ado:"ADO"};
-var KEY="ptoTracker1",S={start:"",weekly:1355.59,ord:8,mode:"perm",pre:[],adj:[],days:{},v:5};
+var KEY="ptoTracker1",S={start:"",weekly:1355.59,ord:8,brk:10,mode:"perm",pre:[],adj:[],days:{},v:5};
 var $=function(i){return document.getElementById(i)};
 var money=new Intl.NumberFormat("en-AU",{style:"currency",currency:"AUD"});
 function iso(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
@@ -157,11 +157,13 @@ function calcDay(ds){
  });
  var xh=0;
  if(otH>2+1e-9){var mn=1+Math.floor((otH-2)/4);xh=mn/3;var tl=dayType(segs[segs.length-1][0]),x1=Math.max(0,Math.min(xh,2-otDone));pay+=base*(tl==="ph"?xh*2.5:tl==="sun"?xh*2:x1*1.5+(xh-x1)*2);otH+=xh}
+ var nb=0,pf=finMin(iso(add(parse(ds),-1)));if(pf!==null&&1440+s-pf<(+S.brk||10)*60-1e-9){nb=ord0;pay+=base*nb}
  if(e.mc)pay+=base;
  if(e.ca)pay+=AL.ca;
  if(e.inf)pay+=AL.inf;if(e.nau)pay+=AL.nau;
- var mm=e.om?AL.meal:0;return{pay:pay,hours:total+xh,ot:otH,meal:mm,tot:base*ord0+pay+mm,ex:pay+mm}
+ var mm=e.om?AL.meal:0;return{pay:pay,hours:total+xh,ot:otH,meal:mm,nb:nb,tot:base*ord0+pay+mm,ex:pay+mm}
 }
+function finMin(ds){var e=S.days[ds]||{};if(S.mode==="cas"||e.lv)return null;var s=mins(e.s),en=mins(e.e);if(s==null||en==null)return null;if(en<=s)en+=1440;var tt=(en-s)/60,o=e.rc?Math.min(+e.rh||0,tt):0,od=Math.max(0,Math.min(+S.ord||8,tt-o)),ot=tt-od,m=ot>2+1e-9?(1+Math.floor((ot-2)/4))*20:0;return en+m}
 function taxOn(a){
  var t=a<=18200?0:a<=45000?(a-18200)*.15:a<=135000?4020+(a-45000)*.3:a<=190000?31020+(a-135000)*.37:51370+(a-190000)*.45;
  var l=a<=37500?700:a<=45000?700-(a-37500)*.05:a<=66667?325-(a-45000)*.015:0;
@@ -195,7 +197,7 @@ function update(){
   else if(!o2&&e.oa){e.om=false;e.oa=false;r=calcDay(k)}
   var ob=document.querySelector('input[data-d="'+k+'"][data-k="om"]');if(ob)ob.checked=!!e.om;
   $("p"+k).textContent=r?money.format(r.tot)+(r.ex>0.005?" (+"+money.format(r.ex)+")":""):"";
-  $("m"+k).textContent=r?(r.lv?"8.00 hrs "+LN[r.lv]+(r.lv==="al"?" (+"+(r.ld*100)+"% loading)":""):r.hours.toFixed(2)+" hrs"+(r.ot>0?", "+r.ot.toFixed(2)+" overtime":"")+(dayType(k)!=="wk"?" ("+({ph:"public holiday",sat:"Saturday",sun:"Sunday"})[dayType(k)]+")":"")):"";
+  $("m"+k).textContent=r?(r.lv?"8.00 hrs "+LN[r.lv]+(r.lv==="al"?" (+"+(r.ld*100)+"% loading)":""):r.hours.toFixed(2)+" hrs"+(r.ot>0?", "+r.ot.toFixed(2)+" overtime":"")+(r.nb?", no "+S.brk+"-hr break: +"+r.nb.toFixed(2)+" hrs at ordinary":"")+(dayType(k)!=="wk"?" ("+({ph:"public holiday",sat:"Saturday",sun:"Sunday"})[dayType(k)]+")":"")):"";
   $("c"+k).classList.toggle("has",!!r);
   $("r"+k).classList.toggle("hide",!e.rc);
   var cs=$("c"+k).querySelectorAll(".tm,.ticks input,.rhr input");for(var i=0;i<cs.length;i++)cs[i].disabled=!!e.lv&&!cas;
@@ -217,7 +219,7 @@ function update(){
  $("grid").innerHTML=rows.map(function(r){return"<span>"+r[0]+"</span><span>"+r[1]+"</span>"}).join("")
 }
 function applyMode(){document.body.classList.toggle("cas",S.mode==="cas");[].forEach.call(document.querySelectorAll("#seg button"),function(b){b.setAttribute("aria-pressed",String(b.dataset.m===S.mode))})}
-function sync(){$("start").value=S.start;$("weekly").value=S.weekly;$("ord").value=S.ord}
+function sync(){$("start").value=S.start;$("weekly").value=S.weekly;$("ord").value=S.ord;$("brk").value=S.brk}
 function shift(n){S.start=iso(add(parse(S.start),n));save();sync();build();update()}
 document.addEventListener("input",function(ev){
  var t=ev.target,d=t.dataset||{};
@@ -235,6 +237,7 @@ document.addEventListener("input",function(ev){
   save();update();return}
  if(t.id==="weekly"){S.weekly=+t.value||0}
  else if(t.id==="ord"){S.ord=+t.value||0}
+ else if(t.id==="brk"){S.brk=+t.value||10}
  else if(t.id==="start"){if(!t.value)return;S.start=iso(monday(parse(t.value)));save();sync();build();update();return}
  else return;
  save();update()
